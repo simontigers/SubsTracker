@@ -1,4 +1,5 @@
 import { getKVJson, putKVJson } from './kv.js';
+import { isValidTimezone } from '../core/time.js';
 
 const DEFAULT_CONFIG = {
   ADMIN_USERNAME: 'admin',
@@ -63,12 +64,16 @@ async function getConfig(env) {
 
 async function updateConfig(env, newConfig) {
   const config = await getConfig(env);
+  const incomingTimezone = typeof newConfig.TIMEZONE === 'string' ? newConfig.TIMEZONE.trim() : '';
+  const timezone = incomingTimezone && isValidTimezone(incomingTimezone)
+    ? incomingTimezone
+    : (config.TIMEZONE || 'UTC');
   const updatedConfig = {
     ...config,
     ADMIN_USERNAME: newConfig.ADMIN_USERNAME || config.ADMIN_USERNAME,
     ADMIN_PASSWORD: newConfig.ADMIN_PASSWORD || config.ADMIN_PASSWORD,
     THEME_MODE: newConfig.THEME_MODE || 'system',
-    TIMEZONE: newConfig.TIMEZONE || config.TIMEZONE || 'UTC',
+    TIMEZONE: timezone,
     SHOW_LUNAR: newConfig.SHOW_LUNAR === true,
     NOTIFYX_API_KEY: newConfig.NOTIFYX_API_KEY || '',
     RESEND_API_KEY: newConfig.RESEND_API_KEY || '',

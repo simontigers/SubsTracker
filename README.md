@@ -139,6 +139,38 @@ npm run deploy:safe
 
 ---
 
+## 👀 本地预览
+
+本项目使用 Wrangler 启动本地 Workers 预览服务：
+
+```bash
+npm install
+```
+
+如果你的 `wrangler.toml` 还没有 `SUBSCRIPTIONS_KV` 绑定，先设置 Cloudflare API Token 并生成 KV 配置：
+
+```bash
+# Windows PowerShell:
+$env:CLOUDFLARE_API_TOKEN="你的token"
+npm run setup
+```
+
+然后启动本地预览：
+
+```bash
+npm run dev
+```
+
+启动后访问 Wrangler 输出的本地地址，默认通常是：
+
+```text
+http://localhost:8787
+```
+
+首次登录默认账号为 `admin`，默认密码为 `password`。
+
+---
+
 ## 🔄 已部署版本升级（保留原数据）
 
 可以直接升级，且会优先复用原 KV：
@@ -211,10 +243,11 @@ npx wrangler kv key get --binding=SUBSCRIPTIONS_KV --env="" --remote subscriptio
 - **收件人邮箱**: 接收通知的邮箱
 
 ### 🔔 通知时间与时区说明
-- 后端调度与计算统一使用 **UTC**
-- `notificationHours` 按 **UTC 小时**解释
+- 系统时区可在“系统配置 → 时区设置”中选择
+- 默认时区为 **UTC**
+- 后端提醒计算、自动续订判断、仪表盘统计和页面时间显示均使用该配置时区
+- `notificationHours` 按配置时区的小时解释
 - 留空表示全天允许发送
-- 前端页面时间按“当前设备时区”显示
 
 ### 🔐 第三方 API 安全调用
 - `POST /api/notify/{token}` 可触发系统通知

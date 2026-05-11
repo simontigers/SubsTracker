@@ -1,5 +1,6 @@
 import { getConfig, setConfig } from '../../data/config.js';
 import { generateRandomSecret, sanitizeNotificationHours } from '../utils.js';
+import { isValidTimezone } from '../../core/time.js';
 
 // 这些字段可能包含 token/密钥，绝不下发到浏览器
 const SECRET_FIELDS = [
@@ -75,6 +76,10 @@ async function handleUpdateConfig(request, env) {
     const config = await getConfig(env);
     const newConfig = await request.json();
     const clearSecretFields = normalizeClearSecretFields(newConfig?.CLEAR_SECRET_FIELDS);
+    const incomingTimezone = typeof newConfig.TIMEZONE === 'string' ? newConfig.TIMEZONE.trim() : '';
+    if (incomingTimezone && !isValidTimezone(incomingTimezone)) {
+      throw new Error('无效的时区配置');
+    }
 
     const updatedConfig = {
       ...config,
@@ -117,7 +122,7 @@ async function handleUpdateConfig(request, env) {
       PUSHPLUS_CHANNEL: (newConfig.PUSHPLUS_CHANNEL || '').trim(),
 
       ENABLED_NOTIFIERS: newConfig.ENABLED_NOTIFIERS || ['notifyx'],
-      TIMEZONE: newConfig.TIMEZONE || config.TIMEZONE || 'UTC',
+      TIMEZONE: incomingTimezone || config.TIMEZONE || 'UTC',
 
       THIRD_PARTY_API_TOKEN: mergeSecretField(config, newConfig, 'THIRD_PARTY_API_TOKEN', clearSecretFields),
 

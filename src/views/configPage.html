@@ -186,7 +186,7 @@
             <option value="Australia/Melbourne">墨尔本时间（UTC+10）</option>
             <option value="Pacific/Auckland">奥克兰时间（UTC+12）</option>
           </select>
-            <p class="mt-1 text-sm text-gray-500">该项仅用于兼容旧配置与展示参考；后端调度与提醒计算统一使用 UTC，页面时间始终按当前设备时区显示。</p>
+            <p class="mt-1 text-sm text-gray-500">用于后端提醒计算、通知时段判断、仪表盘统计和页面时间显示；默认 UTC。</p>
           </div>
         </div>
 
@@ -195,14 +195,14 @@
           <h3 class="text-lg font-medium text-gray-900 mb-4">通知设置</h3>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
             <div>
-              <label for="notificationHours" class="block text-sm font-medium text-gray-700">通知时段（UTC）</label>
+              <label for="notificationHours" class="block text-sm font-medium text-gray-700">通知时段</label>
               <input type="text" id="notificationHours" placeholder="例如：08, 12, 20 或输入 * 表示全天"
                 class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-              <p class="mt-1 text-sm text-gray-500">可输入多个小时，使用逗号或空格分隔；留空则默认每天执行一次任务即可</p>
+              <p class="mt-1 text-sm text-gray-500">按上方配置时区的 0-23 点解释；可输入多个小时，使用逗号或空格分隔；留空表示全天允许发送</p>
             </div>
             <div class="bg-indigo-50 border border-indigo-100 rounded-md p-3 text-sm text-indigo-700">
               <p class="font-medium mb-1">提示</p>
-              <p>后台统一按 UTC 判断通知时段。示例：北京时间 08:00 对应 UTC 00，请在此填 <code>00</code>。</p>
+              <p>后台按“时区选择”判断通知时段。示例：时区为 Asia/Shanghai 时，填写 <code>08</code> 表示北京时间 08:00。</p>
               <p class="mt-1">若 Cron 已设置为每小时执行，可用该字段限制实际发送提醒的小时段。</p>
             </div>
           </div>
@@ -960,8 +960,7 @@
           }
           passwordField.value = '';
           
-          // 前端始终显示浏览器本地时区
-          globalTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+          globalTimezone = config.TIMEZONE || 'UTC';
           showSystemTime();
           
           // 标记时区已更新，供其他页面检测
@@ -1175,18 +1174,17 @@
       loadConfig();
     });
     
-    // 前端展示时区（固定使用浏览器本地时区）
-    let globalTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    // 前端展示时区使用系统配置，默认 UTC
+    let globalTimezone = 'UTC';
     let systemTimeTimer = null;
     let timezoneCheckTimer = null;
     
     // 实时显示系统时间和时区
     async function showSystemTime() {
       try {
-        // 获取后台配置的时区
         const response = await fetch('/api/config');
         const config = await response.json();
-        globalTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+        globalTimezone = config.TIMEZONE || 'UTC';
         
         // 格式化当前时间
         function formatTime(dt, tz) {
@@ -1265,8 +1263,8 @@
         timezoneCheckTimer = setInterval(async () => {
           try {
             const response = await fetch('/api/config');
-            await response.json();
-            const newTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+            const config = await response.json();
+            const newTimezone = config.TIMEZONE || 'UTC';
 
             if (globalTimezone !== newTimezone) {
               globalTimezone = newTimezone;

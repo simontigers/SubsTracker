@@ -15,6 +15,18 @@ function trimPaymentHistory(records = [], limit = 100) {
   return [...keptInitial, ...keptOther];
 }
 
+function sanitizeIconUrl(value) {
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  try {
+    const url = new URL(trimmed);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? trimmed : '';
+  } catch (error) {
+    return '';
+  }
+}
+
 async function getAllSubscriptions(env) {
   try {
     const data = await env.SUBSCRIPTIONS_KV.get('subscriptions');
@@ -37,8 +49,10 @@ async function createSubscription(subscription, env) {
       return { success: false, message: '缺少必填字段' };
     }
 
+    const config = await getConfig(env);
+    const timezone = config.TIMEZONE || 'UTC';
     let expiryDate = new Date(subscription.expiryDate);
-    const currentTime = getCurrentTimeInTimezone('UTC');
+    const currentTime = getCurrentTimeInTimezone(timezone);
 
     let useLunar = !!subscription.useLunar;
     if (useLunar) {
@@ -77,6 +91,7 @@ async function createSubscription(subscription, env) {
     const newSubscription = {
       id: Date.now().toString(),
       name: subscription.name,
+      iconUrl: sanitizeIconUrl(subscription.iconUrl),
       subscriptionMode: subscription.subscriptionMode || 'cycle',
       customType: subscription.customType || '',
       category: subscription.category ? subscription.category.trim() : '',
@@ -132,8 +147,10 @@ async function updateSubscription(id, subscription, env) {
       return { success: false, message: '缺少必填字段' };
     }
 
+    const config = await getConfig(env);
+    const timezone = config.TIMEZONE || 'UTC';
     let expiryDate = new Date(subscription.expiryDate);
-    const currentTime = getCurrentTimeInTimezone('UTC');
+    const currentTime = getCurrentTimeInTimezone(timezone);
 
     let useLunar = !!subscription.useLunar;
     if (useLunar) {
@@ -195,6 +212,7 @@ async function updateSubscription(id, subscription, env) {
     subscriptions[index] = {
       ...subscriptions[index],
       name: subscription.name,
+      iconUrl: subscription.iconUrl !== undefined ? sanitizeIconUrl(subscription.iconUrl) : (subscriptions[index].iconUrl || ''),
       subscriptionMode: subscription.subscriptionMode || subscriptions[index].subscriptionMode || 'cycle',
       customType: subscription.customType || subscriptions[index].customType || '',
       category: subscription.category !== undefined ? subscription.category.trim() : (subscriptions[index].category || ''),
@@ -258,8 +276,9 @@ async function manualRenewSubscription(id, env, options = {}) {
     }
 
     const config = await getConfig(env);
-    const currentTime = getCurrentTimeInTimezone('UTC');
-    const todayMidnight = getTimezoneMidnightTimestamp(currentTime, 'UTC');
+    const timezone = config.TIMEZONE || 'UTC';
+    const currentTime = getCurrentTimeInTimezone(timezone);
+    const todayMidnight = getTimezoneMidnightTimestamp(currentTime, timezone);
     void todayMidnight;
 
     const paymentDate = options.paymentDate ? new Date(options.paymentDate) : currentTime;
@@ -320,7 +339,7 @@ async function manualRenewSubscription(id, env, options = {}) {
       periodEnd: newExpiryDate.toISOString()
     };
 
-    const paymentHistoryLimit = (await getConfig(env)).PAYMENT_HISTORY_LIMIT || 100;
+    const paymentHistoryLimit = config.PAYMENT_HISTORY_LIMIT || 100;
     const paymentHistory = subscription.paymentHistory || [];
     paymentHistory.push(paymentRecord);
     const trimmedPaymentHistory = trimPaymentHistory(paymentHistory, paymentHistoryLimit);

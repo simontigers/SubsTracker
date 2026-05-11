@@ -224,10 +224,12 @@
       return currencySymbols[currency] || '¥';
     }
 
-    // 前端统一本地时区显示
+    // 前端展示时区使用系统配置，默认 UTC
     async function showSystemTime() {
       try {
-        const localTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+        const response = await fetch('/api/config');
+        const config = await response.json();
+        const configuredTimezone = config.TIMEZONE || 'UTC';
 
         function formatTimezoneDisplay(tz) {
           try {
@@ -251,14 +253,30 @@
           }
         }
 
+        function formatSystemDateTime(dt, tz) {
+          try {
+            const parts = new Intl.DateTimeFormat('en-US', {
+              timeZone: tz,
+              hour12: false,
+              year: 'numeric',
+              month: '2-digit',
+              day: '2-digit',
+              hour: '2-digit',
+              minute: '2-digit',
+              second: '2-digit'
+            }).formatToParts(dt);
+            const pick = type => parts.find(part => part.type === type).value;
+            const hour = String(Number(pick('hour')) % 24).padStart(2, '0');
+            return `${pick('year')}/${pick('month')}/${pick('day')} ${hour}:${pick('minute')}:${pick('second')}`;
+          } catch (error) {
+            return new Date(dt).toISOString().replace('T', ' ').slice(0, 19);
+          }
+        }
+
         function update() {
           const now = new Date();
-          const timeStr = now.toLocaleString('zh-CN', {
-            timeZone: localTimezone,
-            year: 'numeric', month: '2-digit', day: '2-digit',
-            hour: '2-digit', minute: '2-digit', second: '2-digit'
-          });
-          const tzStr = formatTimezoneDisplay(localTimezone);
+          const timeStr = formatSystemDateTime(now, configuredTimezone);
+          const tzStr = formatTimezoneDisplay(configuredTimezone);
           const el = document.getElementById('systemTimeDisplay');
           if (el) {
             el.textContent = `${timeStr}  ${tzStr}`;
@@ -283,6 +301,9 @@
         if(!d.success) throw new Error(d.message||'加载失败');
         
         const data=d.data;
+        const configuredTimezone = data.timezone || 'UTC';
+        const formatDate = value => new Date(value).toLocaleDateString('zh-CN', { timeZone: configuredTimezone });
+        const formatDateTime = value => new Date(value).toLocaleString('zh-CN', { timeZone: configuredTimezone });
 
         const schedulerStatusEl = document.getElementById('schedulerStatus');
         if (schedulerStatusEl) {
@@ -291,7 +312,7 @@
             schedulerStatusEl.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🕐</div><div class="empty-state-text">暂无定时任务执行记录（等待下一次 Cron）</div></div>';
           } else {
             const sendResult = status.sendResult || {};
-            const runAt = status.lastRunAt ? new Date(status.lastRunAt).toLocaleString('zh-CN') : '未知';
+            const runAt = status.lastRunAt ? formatDateTime(status.lastRunAt) : '未知';
             const configuredHours = Array.isArray(status.configuredHours) && status.configuredHours.length > 0
               ? status.configuredHours.join(', ')
               : '全部时段';
@@ -310,7 +331,7 @@
                   <div class="mt-1">${sentBadge}</div>
                 </div>
                 <div class="bg-gray-50 rounded-md p-3">
-                  <div class="text-gray-500">当前小时 / 配置时段（UTC）</div>
+                  <div class="text-gray-500">当前小时 / 配置时段（${status.timezone || configuredTimezone}）</div>
                   <div class="text-gray-900 font-medium mt-1">${status.currentHour || '--'} / ${configuredHours}</div>
                 </div>
                 <div class="bg-gray-50 rounded-md p-3">
@@ -334,7 +355,7 @@
             schedulerHistoryEl.innerHTML = '<div class="text-sm text-gray-500">暂无历史记录</div>';
           } else {
             schedulerHistoryEl.innerHTML = schedulerHistory.slice(0, 10).map(item => {
-              const when = item.lastRunAt ? new Date(item.lastRunAt).toLocaleString('zh-CN') : '未知时间';
+              const when = item.lastRunAt ? formatDateTime(item.lastRunAt) : '未知时间';
               const sent = item.sent ? '已发送' : '未发送';
               const reason = item.reason || '-';
               return `<div class="py-2 border-b border-gray-100 last:border-b-0 text-sm"><div class="font-medium text-gray-800">${when} · ${sent}</div><div class="text-xs text-gray-500 mt-1">${reason}</div></div>`;
@@ -372,7 +393,7 @@
             <div class="list-item-content">
               <div class="list-item-name">${s.name}</div>
               <div class="list-item-meta">
-                <span><i class="fas fa-calendar"></i> ${new Date(s.paymentDate).toLocaleDateString('zh-CN')}</span>
+                <span><i class="fas fa-calendar"></i> ${formatDate(s.paymentDate)}</span>
                 ${s.customType?`<span class="list-item-badge">${s.customType}</span>`:''}
               </div>
             </div>
@@ -387,7 +408,7 @@
             <div class="list-item-content">
               <div class="list-item-name">${s.name}</div>
               <div class="list-item-meta">
-                <span><i class="fas fa-clock"></i> ${new Date(s.renewalDate).toLocaleDateString('zh-CN')}</span>
+                <span><i class="fas fa-clock"></i> ${formatDate(s.renewalDate)}</span>
                 <span style="color:#f59e0b;font-weight:600">${s.daysUntilRenewal} 天后</span>
                 ${s.customType?`<span class="list-item-badge">${s.customType}</span>`:''}
               </div>

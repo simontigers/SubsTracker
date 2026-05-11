@@ -5,7 +5,7 @@ import { getCurrentTimeInTimezone, MS_PER_DAY } from '../../core/time.js';
 async function handleDashboardStats(env, config) {
   try {
     const subscriptions = await getAllSubscriptions(env);
-    const timezone = 'UTC';
+    const timezone = config?.TIMEZONE || 'UTC';
 
     let schedulerStatus = null;
     let schedulerStatusHistory = [];
@@ -49,6 +49,7 @@ async function handleDashboardStats(env, config) {
           upcomingRenewals,
           expenseByType,
           expenseByCategory,
+          timezone,
           schedulerStatus,
           schedulerStatusHistory
         }
